@@ -40,8 +40,16 @@ if __name__=='__main__':
     # along the guard rail
     at('hit',lev(stack(1.,(crash(.36,121,.9,.8,1.4,0.,.4,.3),0),(rec('g_crash_clank_1.ogg',r=.6),-9)),-10),537.,1.,.42); at('hit',lev(scrape(2.05,122,((0,.4),(.12,1.),(.55,.65),(.8,1.1),(1.25,.7),(1.6,1.15),(1.9,.8),(2.05,0.))),-17.),537.4,1.,.38)
     # ------------------------------------------------ cones, two shots
-    for k,c in enumerate(EV['cones11']): at('hit',lev(rate2(cone(1.,200+k),(.8,1.25,.95,1.5,.7)[k]),(-19,-26,-22,-28,-20)[k]),660+c+(0,.5,-.3,.7,0)[k],1.,R.uniform(-.45,.1))
-    for k,c in enumerate(EV['cones12']): at('hit',lev(rate2(cone(1.,220+k),(1.3,.75,1.1,.62,1.6,.85)[k]),(-27,-17.5,-25,-16.5,-28,-15.5)[k]),720+c+(.6,0,-.7,.2,.9,0)[k],1.,R.uniform(-.4,.4))
+    # hollow plastic, hit by a bumper at 180 km/h: a hard, hollow knock. Five real knocks on light plastic, slowed until they are as big as a cone, a real strike on a plastic bucket underneath, and a crack and a shell made anew for every cone
+    import glob
+    KG=[load(p) for p in sorted(glob.glob('/home/claude/chase/snd/git3/kimp/**/impactGeneric_light_*.ogg',recursive=True))]; RB=load('/home/claude/chase/snd/git3/gv/frontend/public/audio/cone-knock.mp3'); q=np.abs(RB); RB=RB[max(int(np.argmax(q>q.max()*.30))-60,0):]
+    def pc(k,rt,rb,size):
+        r=np.random.default_rng(900+k); n=int(.6*SR); o=np.zeros((2,n),f32); u=lambda x,g:x/np.abs(x).max()*10**(g/20); y=KG[(k*2+1)%5]; q=np.abs(y); y=y[max(int(np.argmax(q>q.max()*.15))-24,0):]; y=rate(y,rt)[:n]; o[:,:len(y)]+=u(y,0.); o+=u(cone2(1.,700+k,size,1.4,.42)[:,:n],-4.)
+        y=rate(RB,rb)[:int(.30*SR)]; t=np.arange(len(y))/SR; o[:,:len(y)]+=u(bp(y*np.exp(-t/.05),150,None),-10.); m=46; o+=u(grains(n,r.exponential(.0018,m),np.clip(r.lognormal(np.log(3000),.5,m),1300,9000),r.uniform(.8,1.8,m),r.uniform(.0008,.0036,m),heavy(r,m,1.2,.15),.00005,r.uniform(-.4,.4,m),977+k),-6.); o+=u(ticks(n,np.array([.0003,.0008]),np.array([r.uniform(92,118),r.uniform(150,185)]),np.array([.034,.024]),np.array([1.,.6]),.0016),-15.)
+        q=np.arange(n)/SR; o*=np.exp(-np.maximum(q-.03,0)/.12); o=np.tanh(3*o/np.abs(o).max()); o=np.stack([bp(np.asarray(c,f32),135,None,2) for c in o]); o=fade(o,.00004,.1); m=int(.03*SR); y=np.stack([bp(np.asarray(c,f32),280,7000,1) for c in o]); return o/np.sqrt(np.convolve((y**2).mean(0),np.ones(m)/m,'same').max())
+    CT=[660+c+d for c,d in zip(EV['cones11'],(0,.4,-.3,.5,0))]+[720+c+d for c,d in zip(EV['cones12'],(.4,0,-.4,.2,.3,0))]+[750.7]                  # the last one stands right at the wall
+    for k,(c,L_,rt,rb,sz) in enumerate(zip(CT,(-15.5,-18,-16.2,-17.5,-15.8,-17.5,-17.5,-16.2,-14.8,-12.8,-10.8,-11.6),(.62,.70,.56,.76,.66,.60,.72,.58,.67,.55,.63,.69),(1.45,1.30,1.60,1.38,1.52,1.55,1.34,1.47,1.64,1.28,1.41,1.36),(1.05,.92,1.12,.97,1.2,.95,1.1,1.,.88,1.08,.98,1.14))): at('hit',pc(k,rt,rb,sz)*10**(L_/20),c,1.,R.uniform(-.4,.35))
+    np.save('cone_t.npy',np.array(CT))
     # locked brakes: from the first bite to the wall, and time itself slowing down
     y=skid(1.75,31,.10,900,((0,0),(.10,.55),(.35,.8),(1.0,1.),(1.75,1.15)),.035,.6); n=y.shape[1]; a=int(1.25*SR); q=np.arange(int(.40*SR))/SR; rr=np.maximum(1-(q/.40)**.8*.88,.1); pos=a+np.cumsum(rr); pos=np.clip(pos,0,n-2); j=pos.astype(int); f=(pos-j).astype(f32); tail=np.stack([(c[j]*(1-f)+c[j+1]*f) for c in y])*np.clip(1-q/.36,0,1)**.8; tail=tail*.55+np.stack([bp(c,None,1300) for c in tail])*.8; at('skid',lev(np.concatenate([y[:,:a],tail.astype(f32)],1),-16.5),720.6)
     # ------------------------------------------------ the crash: one blow in real time, then the world runs slowly

@@ -92,3 +92,13 @@ def boom(seed,sec=6.,size=1.):                      # fuel going up: the tank bu
     for d,g,h in((.071,.42,2600),(.118,.30,1900),(.21,.26,1300),(.37,.20,900),(.62,.15,650),(.98,.10,480)):                                       # answers from the rock, each duller
         i=int(d*SR); e=np.stack([bp(c,None,h) for c in x]); k=int(.02*SR); e=np.stack([oaconvolve(c,r.standard_normal(k)*np.exp(-np.arange(k)/(k*.4))/k**.5*.9)[:n] for c in e]); o[:,i:]+=(e[::(1 if r.random()<.5 else -1)][:,:n-i]*g).astype(f32)
     return fade(o/np.abs(o).max(),.0001,.5)
+def cone2(E,seed,size=1.,smack=1.,ring=1.):          # a traffic cone struck by a car: the crack of hard plastic, then the hollow shell answers. A shell has dozens of notes close together, strongest between 450 and 1200 Hz, gone in a tenth of a second; after a real recording of a struck plastic bucket
+    r=np.random.default_rng(seed); n=int(.95*SR); k=int(30+26*E); t=np.sort(r.exponential(.0016,k)); t[0]=0; o=grains(n,t+.0004,np.clip(r.lognormal(np.log(2100),.6,k),700,9500),r.uniform(.8,2.,k),r.uniform(.0010,.0050,k),heavy(r,k,1.2,.12),.00006,r.uniform(-.35,.35,k),seed)*.60*smack*E**.5
+    def shell(m,at,g,sp): 
+        f=np.sort(np.exp(r.uniform(np.log(300),np.log(2300),m)))/size; c=720/size; A=np.exp(-.5*(np.log(f/c)/np.where(f<c,.42,.50))**2)*r.lognormal(0,.55,m); d=ring*.052*(600/np.maximum(f,330))**.75*r.uniform(.6,1.35,m); return ticks(n,at+r.uniform(0,sp,m),f,d,A*g,.0009,np.clip(r.normal(0,.35,m),-.8,.8))
+    b=shell(74,.0006,.20,.0045); m=36; b+=grains(n,.0006+r.gamma(1.3,.009,m),np.clip(r.lognormal(np.log(760/size),.36,m),320,2200),r.uniform(.5,1.1,m),r.uniform(.006,.024,m),heavy(r,m,1.3,.15)*.42,.0006,r.uniform(-.4,.4,m),seed+9); b+=ticks(n,np.array([.0006,.001]),np.array([r.uniform(118,165),r.uniform(170,215)])/size,np.array([.030,.026]),np.array([.55,.35]),.002)
+    q=np.arange(n)/SR; w=q+.0016*E*(1-np.exp(-q/.014)); x=w*SR; i=np.clip(x.astype(int),0,n-2); g=(x-i).astype(f32); o+=np.stack([c[i]*(1-g)+c[i+1]*g for c in b])        # it is squashed at first, so the tone starts high and settles
+    ta=0
+    for j in range(int(r.integers(1,4))):            # it slaps against the bonnet once or twice on its way over the car
+        ta+=r.uniform(.035,.095); a=.50*.55**j*r.uniform(.6,1.2); kk=10; o+=grains(n,ta+r.exponential(.0014,kk),r.uniform(700,3400,kk),1.4,r.uniform(.0014,.006,kk),r.uniform(.3,1,kk)*a*.5,.0001,r.uniform(-.4,.4,kk),seed+50+j)+shell(30,ta,.20*a,.004)
+    return fade(o/np.abs(o).max(),.00005,.12)

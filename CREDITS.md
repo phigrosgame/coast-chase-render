@@ -26,7 +26,8 @@ Only measured, not heard in the film: "Lamborghini Aventador" by Super Cars for 
 Public domain (CC0), with thanks:
 
 - Layers of the crashes, each used once: squareal (freesound 237375), magnuswaker (592388), PauliusI (346299), softwalls (449062), RichieMcMullen (386798), qubodup (151624, 332056, 332058), NeoSpica (512246), Nightflame (397596), harrisonlace (798843), BMacZero (OpenGameArt), glass by unfa (221528), kyles (452667), LukaCafuka (758207), Joseph Sardin (BigSoundBank). Gravel: OBXJohn (251662).
-- Explosion: one layer by craigsmith (486063, 438579), one by Kenney. Sea: chris_dagorne (426074), Joseph Sardin (BigSoundBank).
+- Explosion: one layer by craigsmith (486063, 438579), one by Kenney. Sea: chris_dagorne (426074), Joseph Sardin (BigSoundBank), and six single waves by monotraum (208810), Carlvus (182613), vhlam (133863), Ryding (125966) and jareilly (204618), as cut for the dataset [ESC-50](https://github.com/karolpiczak/ESC-50).
+- Traffic cones: five knocks from "Impact Sounds" by Kenney and a struck plastic bucket by martinimeniscus (199453), slowed or raised in pitch, under cracks and shells made by `sound/kit.py`.
 - Orchestra and drums: VSCO 2 Community Edition and Versilian Community Sample Library (VCSL), Versilian Studios.
 
-Tyres, skids, the guard-rail scrape, cones, drums, falling stone, glass, fire, most of every crash and most of the explosion are made by the programs in `sound`. The score, the crash simulation, the fluid simulation, the renderer and the mix were made for this film.
+Tyres, the wet road, wind, everything that rushes past the camera, skids, the guard-rail scrape, drums, falling stone, glass, fire, most of every crash and most of the explosion are made by the programs in `sound`. The score, the crash simulation, the fluid simulation, the renderer and the mix were made for this film.
