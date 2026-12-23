@@ -39,7 +39,7 @@ def crash(E,seed,sec=1.6,size=1.,metal=1.,glass=.5,plastic=.5,tail=.5,sl=1.):
                 q=int(r.integers(3,7)); o+=grains(n,t+r.exponential(.0035*sl,q),fc*r.uniform(.5,2.2,q)/sl,r.uniform(.6,1.6,q),r.uniform(.002,.012,q)*sl*(1+sz*.3),a*r.uniform(.4,1,q),.0001,pan,seed*31+j*7+b)*.9
                 if hard>.55: fr=fc*np.array([1,1.71,2.63,3.9])*r.uniform(.93,1.07,4); o+=ticks(n,np.full(4,t),np.minimum(fr,9000)/sl,r.uniform(.004,.016,4)*sl,a*r.uniform(.2,1,4),0,pan)*.22
                 t+=gap*r.uniform(.8,1.2); gap*=e; a*=e
-    o=match(o,{k_/sl:v for k_,v in CRL.items()}); pk=np.abs(o).max(); o=np.tanh(o/pk*2.4)/np.tanh(2.4); return fade(o,.0002,.05*sl)
+    o=match(np.pad(o,((0,0),(0,int(.15*SR*sl)))),{k_/sl:v for k_,v in CRL.items()})[:,:n]; pk=np.abs(o).max(); o=np.tanh(o/pk*2.4)/np.tanh(2.4); return fade(o,.0002,.05*sl)
 def skid(sec,seed,wet=.5,f=960.,pts=None,bend=.045,grit=.5):          # locked tyres: narrow bands of rubber singing, each tyre on its own pitch, never steady; on a wet road part of it is hiss
     n=int(sec*SR); r=np.random.default_rng(seed); o=np.zeros((2,n),f32); lv=env(n,pts) if pts else np.ones(n,f32)
     for w in range(3):
@@ -65,7 +65,7 @@ def scrape(sec,seed,pts=None,v=51.,post=4.):        # a car body dragged along a
     t=r.uniform(0,.05); T=[]
     while t<sec: T.append(t); t+=post/v*r.uniform(.6,2.4)
     for u in T: a=r.uniform(.3,1.)*float(lv[min(int(u*SR),n-1)]); q=9; f=r.uniform(140,420)*np.sort(r.uniform(1,9,q)); o+=ticks(n,np.full(q,u),f,r.uniform(.004,.016,q),a*r.uniform(.4,1,q)*.7,0,r.uniform(-.2,.5)); o+=grains(n,np.full(4,u)+r.exponential(.002,4),r.uniform(180,2600,4),1.4,r.uniform(.004,.018,4),a*r.uniform(.4,1,4)*2.,.0004,r.uniform(-.2,.5),seed*77+int(u*1e4))
-    return match(o,{63:-24,125:-17,200:-15,400:-12,630:-12,1000:-12,2000:-12.5,3000:-13,4000:-15,8000:-21,12000:-27,16000:-36})*1.
+    return match(np.pad(o,((0,0),(0,int(.1*SR)))),{63:-24,125:-17,200:-15,400:-12,630:-12,1000:-12,2000:-12.5,3000:-13,4000:-15,8000:-21,12000:-27,16000:-36})[:,:n]*1.
 def drum(E,seed,sec=1.3,size=1.,sl=1.):             # an empty steel drum hitting the road: a dull boom with a clatter on top
     r=np.random.default_rng(seed); n=int(sec*SR); q=44; f=np.sort(r.lognormal(np.log(520),.95,q)).clip(85,7000)/size; o=ticks(n,r.exponential(.0012,q),f,np.clip(.10*(150/f)**.6*r.uniform(.4,1.2,q),.003,.13),r.uniform(.2,1,q)*(f/200)**-.45,0,r.uniform(-.3,.3,q)); o/=np.abs(o).max(); k=60; t=r.gamma(1.1,.012,k); o+=.9*grains(n,t,r.uniform(140,3800,k),r.uniform(.8,2,k),r.uniform(.003,.030,k),heavy(r,k,1.2,.08),.0002,r.uniform(-.4,.4,k),seed+3)
     t=.05; g=r.uniform(.09,.2); a=.4
