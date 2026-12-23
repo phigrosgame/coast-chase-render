@@ -63,3 +63,6 @@ class Inst:
         if dur is not None and x.shape[1]>i: m_=x.shape[1]-i; x[:,i:]*=np.linspace(1,0,m_)**1.6
         if att: q=min(int(att*SR),x.shape[1]); x[:,:q]*=np.linspace(0,1,q)**1.3
         return x*(.25+.75*vel)
+
+def wander(n,step,seed): k=np.arange(0,n/SR+2*step,step); return np.interp(np.arange(n)/SR,k,np.random.default_rng(seed).normal(0,1,len(k))).astype(f32)
+def box(x,k): c=np.cumsum(np.pad(x.astype(np.float64),(k//2+1,k-k//2-1),'edge')); return ((c[k:]-c[:-k])/k)[:len(x)]
