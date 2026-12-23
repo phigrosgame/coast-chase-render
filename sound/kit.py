@@ -102,3 +102,42 @@ def cone2(E,seed,size=1.,smack=1.,ring=1.):          # a traffic cone struck by 
     for j in range(int(r.integers(1,4))):            # it slaps against the bonnet once or twice on its way over the car
         ta+=r.uniform(.035,.095); a=.50*.55**j*r.uniform(.6,1.2); kk=10; o+=grains(n,ta+r.exponential(.0014,kk),r.uniform(700,3400,kk),1.4,r.uniform(.0014,.006,kk),r.uniform(.3,1,kk)*a*.5,.0001,r.uniform(-.4,.4,kk),seed+50+j)+shell(30,ta,.20*a,.004)
     return fade(o/np.abs(o).max(),.00005,.12)
+def walk(n,slow,seed): r=np.random.default_rng(seed); m=int(n/SR/slow)+4; return np.interp(np.arange(n)/SR/slow,np.arange(m),r.normal(0,1,m)).astype(f32)
+def singing(n,f,bw,seed,fm=.02,rate_=.02):           # one narrow band of noise around f Hz, trembling: steel that is rubbed
+    r=np.random.default_rng(seed); q=8; m=n//q+4; b=[np.convolve(r.normal(0,1,m),np.hanning(max(int(SR/q/bw),3)),'same') for _ in(0,1)]; b=[np.interp(np.arange(n)/q,np.arange(m),v) for v in b]; ph=np.cumsum(f*(1+fm*walk(n,rate_,seed+1)+.6*fm*walk(n,.17,seed+2)))/SR*2*np.pi; y=b[0]*np.cos(ph)-b[1]*np.sin(ph); return (y/y.std()).astype(f32)
+def screech(sec,seed,pts,fs=(1480,2140,3050,4370,6100),grit=.55,low=.35,bw=70,posts=0.):    # steel dragged over steel under load: a few loud notes that shudder and jump, grit on top, the body rumbling below
+    n=int(sec*SR); r=np.random.default_rng(seed); e=env(n,pts); o=np.zeros((2,n),f32); stick=np.clip(1+.75*walk(n,.028,seed+3)+.45*walk(n,.010,seed+4),.05,3.)
+    for k,f in enumerate(fs): f=f*r.uniform(.95,1.06); a=(1.,.95,.75,.5,.28,.2)[k]*np.clip(.75+.7*walk(n,.11,seed+20+k),.03,2.4); y=singing(n,f*(1+.05*walk(n,.35,seed+30+k)),bw*(1+.4*k),seed+40+k)*a; p=np.clip(r.normal(0,.18),-.4,.4); o+=np.stack([y*(1-p*.5),y*(1+p*.5)])
+    o=np.tanh(o*stick*.55)*1.3
+    for c in(0,1): z=noise(n,seed+60+c); g=bp(z,2400,9500,1)*np.clip(1+.8*walk(n,.006,seed+70+c),0,4)*grit; l=bp(noise(n,seed+80+c,'pink'),110,420,1); o[c]+=g/ (z.std()+1e-9)*.55+l/l.std()*low*np.clip(1+.6*walk(n,.05,seed+90+c),.1,3)
+    if posts:                                        # the posts go by: a clank each, never quite in step
+        t=np.cumsum(r.uniform(.85,1.18,int(sec*posts)+4)/posts); t=t[t<sec-.03]; m=7; tt=np.repeat(t,m)+r.uniform(0,.002,len(t)*m); f=r.uniform(420,3600,len(tt)); o+=ticks(n,tt,f,np.clip(.030*(900/f)**.5,.004,.05),r.uniform(.2,1,len(tt))*np.repeat(r.uniform(.4,1.,len(t)),m)*1.1,.0004,r.uniform(-.4,.4,len(tt)))
+    return (o*e).astype(f32)
+def clack(seed,size=1.,hard=1.,clatter=1.):          # thin hard plastic struck at speed: nearly all of it above 1 kHz, over in a few hundredths; then it skitters away, end over end
+    r=np.random.default_rng(seed); n=int(.62*SR); o=np.zeros((2,n),f32)
+    def one(t0,a,k,lo=1.):
+        m=int(26*k)+6; tt=t0+r.exponential(.0014,m); tt[0]=t0; x=grains(n,tt,np.clip(r.lognormal(np.log(3900*lo),.48,m),1300,11000),r.uniform(.7,1.7,m),r.uniform(.0007,.0036,m),heavy(r,m,1.2,.15),.00004,r.uniform(-.35,.35,m),int(r.integers(1e6)))*1.0*hard
+        m=34; f=np.exp(r.uniform(np.log(900),np.log(4600),m))/size*lo; A=np.exp(-.5*(np.log(f/(1750/size))/.52)**2)*r.lognormal(0,.5,m); x+=ticks(n,t0+r.uniform(0,.0016,m),f,.020*(1700/np.maximum(f,900))**.6*r.uniform(.6,1.4,m),A*.20,.0003,np.clip(r.normal(0,.35,m),-.8,.8))
+        m=8; f=r.uniform(430,820,m)/size; x+=ticks(n,t0+r.uniform(0,.002,m),f,r.uniform(.010,.020,m),r.uniform(.3,1,m)*.085,.0008,r.uniform(-.3,.3,m)); return x*a
+    o+=one(.0005,1.,1.)
+    if clatter: t=.0; 
+    for j in range(int(r.integers(1,4)) if clatter else 0): t+=r.uniform(.055,.17); o+=one(t,clatter*.30*.7**j*r.uniform(.4,1.2),.4,r.uniform(.72,1.25))
+    m=9; o+=grains(n,.012+r.uniform(0,.03)+r.exponential(.002,m),r.uniform(170,420,m),1.2,r.uniform(.004,.011,m),r.uniform(.3,1,m)*.16,.0008,r.uniform(-.2,.2,m),seed+99)    # the rubber foot slaps the road
+    o=np.stack([bp(c,240,None,1) for c in o]); o=np.tanh(1.8*o/np.abs(o).max()); return fade(o/np.abs(o).max(),.00003,.06)
+def crumble(sec,seed,pts,lo=170,hi=2600,dens=80,slow=1.,fc=780,fine=1.,tail=1.15,least=.05):    # concrete breaking and falling apart in slow motion: cracks of every size, the big ones rare
+    n=int(sec*SR); r=np.random.default_rng(seed); e=env(n,pts); m=int(sec*dens); t=np.sort(r.uniform(0,sec,m*3)); t=t[r.random(len(t))<np.interp(t,np.arange(n)/SR,e/e.max())]; k=len(t); a=heavy(r,k,tail,least); f=np.clip(r.lognormal(np.log(fc),.72,k)*(1.25-.6*a),lo,hi*1.6); o=grains(n,t,f,r.uniform(.7,1.9,k),np.clip(r.lognormal(np.log(.011),.6,k),.002,.06)*slow*(700/f)**.35,a*np.interp(t,np.arange(n)/SR,e),.0006*slow,r.uniform(-.85,.85,k),seed+1); big=np.flatnonzero(a>.35)[:40]
+    for i in big: q=int(r.integers(6,16)); o+=grains(n,t[i]+r.exponential(.018*slow,q),r.uniform(220,1900,q),r.uniform(.7,1.6,q),r.uniform(.006,.03,q)*slow,r.uniform(.2,1,q)*a[i]*.6*e[min(int(t[i]*SR),n-1)],.0008,np.clip(r.normal(0,.5,q),-.9,.9),seed+7+int(i))
+    for c in(0,1): z=noise(n,seed+30+c,'pink'); d=bp(z,300,2300,1); o[c]+=d/d.std()*.035*fine*e*np.clip(1+.9*walk(n,.07,seed+40+c),0,3)       # dust and small stuff
+    return o.astype(f32)
+def groan(sec,seed,pts,fs=(210,330,470,690,980,1420,2050)):    # sheet metal and frame tearing slowly: low notes that bend, crack and let go
+    n=int(sec*SR); r=np.random.default_rng(seed); e=env(n,pts); o=np.zeros((2,n),f32); x=np.arange(n)/n
+    for k,f in enumerate(fs): g=f*r.uniform(.93,1.08)*2**(r.uniform(-.55,.12)*x+.10*walk(n,.33,seed+k)); a=np.clip(.35+1.0*walk(n,.13,seed+10+k),0,2.6)*(.9,1.,1.,.85,.6,.45,.3)[k]; y=singing(n,g,26+.05*f,seed+20+k,.012,.03)*a*np.clip(1+.8*walk(n,.022,seed+30+k),.05,3); p=r.uniform(-.6,.6); o+=np.stack([y*np.sqrt(.5*(1-p)),y*np.sqrt(.5*(1+p))])
+    return (np.tanh(o*.5)*1.4*e).astype(f32)
+
+def drum2(E,seed,size=1.,sec=1.5):                   # an empty steel drum dropped on the road: the lid claps, then the hollow body booms and rings on, and it bounces
+    r=np.random.default_rng(seed); n=int(sec*SR); o=np.zeros((2,n),f32); q=30; f=np.sort(np.r_[r.uniform(88,130),r.uniform(165,235),np.exp(r.uniform(np.log(240),np.log(2600),q-2))])/size; d=np.clip(.26*(150/f)**.55*r.uniform(.6,1.3,q),.02,.34); a=r.uniform(.35,1,q)*(f/170)**-.42; a[:2]=1.25,1.0
+    def one(t,g): 
+        x=ticks(n,t+r.exponential(.0010,q),f*r.uniform(.995,1.005,q),d,a*g*r.uniform(.7,1.2,q),.0006,np.clip(r.normal(0,.3,q),-.7,.7)); m=26; return x+grains(n,t+r.exponential(.0022,m),np.clip(r.lognormal(np.log(1500),.7,m),250,7000),r.uniform(.8,1.8,m),r.uniform(.0015,.010,m),heavy(r,m,1.2,.12)*g*1.1,.0002,r.uniform(-.4,.4,m),seed+int(t*1e4))
+    o+=one(.0004,1.); t=0.; g=r.uniform(.16,.30)*(.6+.6*E); a_=.42
+    while t+g<sec-.2 and a_>.06: t+=g; o+=one(t,a_); g*=r.uniform(.55,.8); a_*=.5
+    return fade(o/np.abs(o).max(),.0001,.12)
