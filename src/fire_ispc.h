@@ -58,6 +58,14 @@ struct View {
     int32_t ny;
     int32_t nz;
     int32_t m;
+    float amp;
+    float wob;
+    float tmod;
+    float p1[6];
+    float p2[6];
+    float w1[6];
+    float s1[18];
+    float s2[18];
 };
 #endif
 
@@ -116,7 +124,7 @@ extern "C" {
     extern void curlmag(const float * A, float * C, int32_t nx, int32_t ny, int32_t nz, int32_t k0, int32_t k1);
     extern void divergence(float * A, float * D, int32_t nx, int32_t ny, int32_t nz, int32_t k0, int32_t k1, float h);
     extern void gradient(float * A, const float * P, int32_t nx, int32_t ny, int32_t nz, int32_t k0, int32_t k1, float h);
-    extern void picture(const struct View * G, const uint8_t * V, const float * L, const float * BB, const float * depth, float * img, int32_t y0, int32_t y1);
+    extern void picture(const struct View * G, const uint8_t * V, const float * L, const float * BB, const float * depth, float * F, int32_t y0, int32_t y1);
     extern void prolong(float * P, const float * E, int32_t nx, int32_t ny, int32_t nz, int32_t k0, int32_t k1);
     extern void react(float * A, float * D, int32_t nx, int32_t ny, int32_t nz, int32_t k0, int32_t k1, const struct Par * P, const struct Src * S, int32_t ns);
     extern void restrict(const float * P, const float * D, float * E, int32_t nx, int32_t ny, int32_t nz, int32_t k0, int32_t k1);

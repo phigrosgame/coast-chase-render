@@ -320,7 +320,7 @@ class S14(Crash):                                 # it comes rolling down the ro
 
 def fireglow(J,L,I,lamps,gain=1.):                # the flames light the road and the rocks, and shine in the wet
     for q in lamps[0][:9]: L.append(ball(q[:3],[v*gain for v in q[3:6]],q[6],1))
-    for q in lamps[1][:34]: k=q[6]*1.45/.07; I.append(('@amber',5,[[k,0,0,0,k,0,0,0,k,*q[:3]]],tuple(v*gain*.62 for v in q[3:6])))
+    for q in lamps[1][:34]: k=q[6]*1.45/.07; I.append(('@amber',5,[[k,0,0,0,k,0,0,0,k,*q[:3]]],tuple(v*gain*.26 for v in q[3:6])))
 class S15(Crash):                                 # into the drums
     n=100; T0=2.315; rate=((0,.46),(16,.40),(24,.36),(50,.42),(104,.46)); sh=.5; seed=15; f=2.8; grade=dict(SIDE,exp=.66,con=1.42,lamp2=0,sat=1.12,bloom=.95,haze=.0008)
     def __init__(s):
@@ -339,7 +339,7 @@ class S15(Crash):                                 # into the drums
 class S16(Crash):                                 # the red car slides to a stop with the fire behind it
     n=90; T0=0; rate=((0,1.),(1,1.)); sh=.36; seed=16; f=2.4; grade=dict(SIDE,exp=.62,con=1.42,lamp2=0,sat=1.14,bloom=.95,haze=.0008,spray=.75)
     def __init__(s):
-        super().__init__(); import fire; b=s.W.boom; s.TT=b+.52+np.arange(s.n+3)/FPS; s.cloud=fire.Cloud('S16','boom',[.5*(s.T(f-s.sh/2)+s.T(f+s.sh/2))-b for f in range(s.n)]); s.burnt=lambda t:.95*ss(b+.05,b+1.0,t); s.K=S15.drums(s); t0=b+.52; v0,ac=19.5,6.4; te=v0/ac; X=lambda t:min(t-t0,te); S=lambda t:-221.6-v0*X(t)+.5*ac*X(t)**2
+        super().__init__(); import fire; b=s.W.boom; s.TT=b+.52+np.arange(s.n+3)/FPS; s.cloud=fire.Cloud('S16','wide',[.5*(s.T(f-s.sh/2)+s.T(f+s.sh/2))-b for f in range(s.n)]); s.burnt=lambda t:.95*ss(b+.05,b+1.0,t); s.K=S15.drums(s); t0=b+.52; v0,ac=19.5,6.4; te=v0/ac; X=lambda t:min(t-t0,te); S=lambda t:-221.6-v0*X(t)+.5*ac*X(t)**2
         s.hero=Path('hero',S,lambda t:kf(t-t0,[(-.1,-1.9),(1.2,-1.0),(3.2,.15)]),psi=lambda t:kf(t-t0,[(-.2,.10),(.9,.62),(2.2,1.52),(3.05,1.74),(3.3,1.73)]),rol=lambda t:-.030*ss(0,.8,t-t0)*(1-ss(te-.05,te+.12,t-t0))+.013*math.exp(-5*max(t-t0-te,0))*math.sin(15*max(t-t0-te,0)),k=22); s.hero.spin=lambda t:0.7; s.t0=t0
     def dyn(s,t0,t1): H=dict(parts(s.C['H'],t0,t1)); H.update(parts(s.K,t0,t1)); return H
     def cam(s,t): u=t-s.t0; c=s.hero.pose(t)[1]; return at(kf(u,[(0,-262.5),(3.9,-260.8)]),kf(u,[(0,1.0),(3.9,1.7)]),kf(u,[(0,.46),(3.9,.62)])),mix(c+np.array([0,0,.85]),at(-207,-5.6,5.0),kf(u,[(0,.16),(2.5,.24),(3.9,.30)])),kf(u,[(0,46),(2.2,35),(3.9,34)]),-.6*D,.9,np.linalg.norm(c-at(-262,1.2,.5))
