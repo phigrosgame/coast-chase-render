@@ -42,7 +42,7 @@ def voice(k,w,shots,t0,t1,alpha,far=22.,near=3.8,pw=.56,extra=None):
     if len(shots)>3:
         r1=up(np.clip(rr,4,60)); hs=.42 if k.startswith('red') else .55; ta=2*hs*1.25/(r1*C0)*(1+.30*wander(n,.42,177+len(k))+.10*wander(n,.09,178+len(k))); q=bp(z,None,3800,1); z=(z+.50*cub(q,np.clip(np.arange(n)-ta*SR,2,n-4)))/1.12
         z=z*10**((.85*wander(n,.115,181+len(k))+.7*wander(n,.045,182+len(k))+.8*wander(n,.8,183+len(k)))*(1-.8*up(far_))/20); z=z.astype(f32); o=np.stack([z*np.cos((pn+1)*np.pi/4),z*np.sin((pn+1)*np.pi/4)])*1.414
-    H=ir(.85,17,160,4200,((.031,1.2),(.052,.9),(.083,.7),(.127,.5)),.022,6.5); wet=conv(z[None],H); wg=up(.075+.16*np.clip((np.exp(lr)-10)/90,0,1)); return (o+wet*wg*1.0).astype(f32),dict(t=t,r=r,g=g,lr=lr)
+    H=ir(.85,17,160,4200,((.031,1.2),(.052,.9),(.083,.7),(.127,.5)),.022,6.5); wet=conv(z[None],H); wg=up(.075+.16*np.clip((np.exp(lr)-10)/90,0,1)); return (o+wet*wg*1.0).astype(f32),dict(t=t,r=r,g=g,lr=lr,c=c,p=p,z=z)
 def bed(t0,t1,info,seed,lv=.18,whoosh=True,horn=1.,hiss=.18):                    # road and wind, one unbroken noise that follows the same distance
     n=int((t1-t0)*SR); x=np.arange(n)/SR; g=np.interp(x,np.arange(len(info['t']))/CTL,info['g']); o=[]
     for c in(0,1): z=noise(n,seed+c,'pink'); q=bp(z,650,1500,1)*1.15+bp(z,820,1180,2)*horn+bp(z,80,330,1)*(1+.5*wander(n,.05,seed+c+5))*.85+bp(noise(n,seed+c+9,'pink'),1800,6500,1)*hiss*(1+.3*wander(n,.04,seed+c+7)); o.append(q/q.std()*np.clip(1+.22*wander(n,.17,seed+c+3),.3,2))
