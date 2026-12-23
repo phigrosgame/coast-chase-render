@@ -24,7 +24,7 @@ On 64-bit ARM the first run also builds the denoiser from source, which takes ab
 | `src/fire.py`, `src/fire.ispc`, `src/fire.cpp` | the fluid simulation of the explosion and the burning wreck |
 | `bin`, `lib` | the same programs, compiled (Skylake AVX-512), with Embree, Open Image Denoise and TBB |
 | `bin-arm64`, `lib-arm64` | the same for 64-bit ARM, without the denoiser |
-| `sound` | engines, tyres, impacts, explosion, orchestra, mix (the recordings are not included, see CREDITS.md) |
+| `sound` | the simulated engines, tyres, impacts, explosion, orchestra, mix (the recordings are not included, see CREDITS.md) |
 | `film` | grain, encoding, credit card, joining |
 | `data` | the scene: geometry, textures, sky |
 

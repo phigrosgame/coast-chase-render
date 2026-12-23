@@ -5,7 +5,7 @@ The film is done: 1920x804, 24 fps, 17 shots (1270 frames) and a credit card, 58
 ## The whole way again
 
 1. Pictures: `bash go.sh S01 0 110` and so on, one call for each part (`src/film.py` lists the shots). S15 to S17 compute their fire first (1 to 8 minutes). S16 and S17 use the coarser fire grid (`FIREQ=1`, set by `src/run.py`); on the fine grid the long simulation runs away.
-2. Sound: in `sound/`, first the recordings named in [CREDITS.md](CREDITS.md) (they are not in this repository), then `geo.py` (positions and impact times), `sfx.py` (engines, tyres, wind), `hits.py` (impacts, cones, brakes, explosion, fire, sea), `music.py` (orchestra) and `mix.py`.
+2. Sound: compile `sound/engine.c` and `sound/kit.c` (the command is in their first lines), then `geo.py` (positions and impact times, taken from the film), `story.py red red2 black black2` (both engines, about 4 minutes), `engscene.py` (the engines heard from every camera), `fx.py` (everything else), `music.py`, `final.py` (mix). `repeat.py` looks for sounds that play twice, `haze.py` compares the engines' roughness with real ones. The recordings named in [CREDITS.md](CREDITS.md) are not in this repository.
 3. `film/enc.py S01 S02 ...` adds the grain and encodes one file for each shot, `film/card.py` draws the credit card, `film/final.sh` joins everything and adds the sound.
 
 The paths inside `sound/` and `film/` belong to the computer they were written on.
