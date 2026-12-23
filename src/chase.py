@@ -67,7 +67,7 @@ def cones(o,car,t0,t1,seed=1,up=(2.2,5.5),T=2.6):  # every cone the car runs ove
     return H
 def parts(H,t0,t1): return {k:([b.at(t0)@M(np.eye(3),-b.c),b.at(t1)@M(np.eye(3),-b.c)],0,()) for k,b in H.items() if t1>b.t0}
 class Shot:
-    n=48; lens=31.; sh=.32; foc=None; grade=SIDE; spp=16; f=2.8; slow=None; seed=0; trailamt=(1,1)
+    n=48; lens=31.; sh=.32; foc=None; grade=SIDE; spp=10; f=2.8; slow=None; seed=0; trailamt=(1,1)
     hero=rival=None; lights=(1,1)
     def T(s,f): return f/FPS                      # film frame -> world time
     def cam(s,t): raise NotImplementedError
@@ -244,7 +244,7 @@ class Dust:                                       # soft clouds: concrete dust, 
         if not m.any(): return np.zeros((0,12))
         a=(t-s.tb)[m]; f=lambda a:s.p[m]+s.v[m]*((1-np.exp(-s.k[m]*a))/s.k[m])[:,None]+np.array([0,0,s.rise])*a[:,None]+np.array(wind)*a[:,None]; h=.5*(t1-t0); p0,p1=f(np.maximum(a-h,0)),f(a+h); r=s.r[m]+s.g[m]*np.sqrt(np.maximum(a,0)); tau=s.tau[m]*(s.r[m]/r)**1.25*np.exp(-a/s.life[m])*np.clip(a/.012,0,1); q=np.concatenate([p0,p1,r[:,None],tau[:,None],s.col[m],s.sd[m][:,None]],1); q[:,2]=np.maximum(q[:,2],.06+.35*r); q[:,5]=np.maximum(q[:,5],.06+.35*r); return q[tau>.004]
 class Crash(Shot):                                # everything that belongs to the wreck; the shots only bring a camera
-    grade=SIDE; T0=-.075; rate=((0,.3),(10,.1)); hood,glass,wfl,door,doorR=.055,.028,.045,1.16,2.33; burnt=None; spp=16
+    grade=SIDE; T0=-.075; rate=((0,.3),(10,.1)); hood,glass,wfl,door,doorR=.055,.028,.045,1.16,2.33; burnt=None; spp=10
     _c={}
     def __init__(s):
         s.W=W=Wreck(); g=[s.T0]
@@ -351,7 +351,7 @@ class Back(Path):                                 # a car driving the other way,
     def spin(s,t): return s.S(t)/CARS[s.name]['rad']
     def trail(s,t,amt,seed): q=super().trail(t,amt,seed); q[4]=0.; return q
 class S17(Crash):                                 # afterwards: the red car drives home past the fire, into the morning
-    n=130; T0=0; rate=((0,1.),(1,1.)); sh=.36; seed=17; f=3.2; spp=24; grade=dict(FRONT,exp=.36,lamp=30,lamp2=0,bloom=.8,haze=.0009)
+    n=130; T0=0; rate=((0,1.),(1,1.)); sh=.36; seed=17; f=3.2; spp=14; grade=dict(FRONT,exp=.36,lamp=30,lamp2=0,bloom=.8,haze=.0009)
     def __init__(s):
         super().__init__(); import fire; b=s.W.boom; s.TT=b+15.+np.arange(s.n+3)/FPS; s.t0=s.TT[0]; s.cloud=fire.Cloud('S17','burn',[.5*(s.T(f-s.sh/2)+s.T(f+s.sh/2))-s.t0+.1 for f in range(s.n)]); s.burnt=lambda t:1.; s.K=S15.drums(s); s.hero=Back('hero',lambda t:-238.5+kf(t-s.t0,[(0,0),(1,6.6),(2,15.2),(3,25.6),(4,37.8),(5.6,60)]),lambda t:kf(t-s.t0,[(0,-1.6),(1.6,1.7),(3.,2.2),(5.6,1.8)]),k=22)
     def dyn(s,t0,t1): H=dict(parts(s.C['H'],t0,t1)); H.update(parts(s.K,t0,t1)); return H

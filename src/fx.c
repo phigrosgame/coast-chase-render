@@ -3,10 +3,16 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
+#if defined(__x86_64__)
 #include <immintrin.h>
+#endif
 static inline float cl(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
 static inline float ss(float a, float b, float x) { x = cl((x-a)/(b-a), 0, 1); return x*x*(3-2*x); }
+#if defined(__aarch64__)
+void half2f(const uint16_t* a, float* o, long n) { for (long i = 0; i < n; i++) { __fp16 h; memcpy(&h, a + i, 2); o[i] = h; } }
+#else
 void half2f(const uint16_t* a, float* o, long n) { long i; for (i = 0; i + 16 <= n; i += 16) _mm512_storeu_ps(o + i, _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i*)(a + i)))); for (; i < n; i++) o[i] = _cvtsh_ss(a[i]); }
+#endif
 static inline float prof(int k, float p, float c) { if (k == 1) { float g = 1/(c*c + 1e-4f); return (g > 6 ? 6 : g)*ss(.27f, .42f, c); } if (k == 2) return expf(-(1-c)/p) + .012f*ss(.1f, .7f, c); return c > 0 ? c : 0; }
 // light scattered by thin haze along each view ray, six equi-angular samples per lamp; lights are 18 floats
 void airlight(int w, int h, const float* iz, const float* cam, float tanV, int nl, const float* L, float sig, float g, float* out) {
@@ -35,9 +41,9 @@ void puffs(int w, int h, const float* iz, const float* c0, const float* c1, floa
 #ifdef _OPENMP
     extern int omp_get_thread_num(void); int id = omp_get_thread_num();
 #else
-    int id = 0;
+    int id = -1;
 #endif
-    int ya = id ? h/2 : 0, yb = id ? h : h/2;
+    int ya = id == 1 ? h/2 : 0, yb = id == 0 ? h/2 : h;      // without OpenMP one pass does the whole picture
     for (int i = 0; i < n; i++) { const float* p = P + i*S; float a[3], b[3]; if (!proj(c0, tanV, w, h, p, a) || !proj(c1, tanV, w, h, p+3, b)) continue; float R = p[6]*k/(.5f*(a[2]+b[2])); if (R < .4f) R = .4f; float dx = b[0]-a[0], dy = b[1]-a[1]; float mv = sqrtf(dx*dx+dy*dy); int m = (int)cl(mv/(R*.5f) + 1, 1, 14); float t0 = p[7]/m*cl((a[2]-.3f)/nearfade, 0, 1); if (t0 < 1e-5f) continue;
       for (int j = 0; j < m; j++) { float f = m == 1 ? .5f : (j+.5f)/m; float cx = a[0]+dx*f, cy = a[1]+dy*f, z = a[2]+(b[2]-a[2])*f; int x0 = (int)fmaxf(cx-R*1.6f, 0), x1 = (int)fminf(cx+R*1.6f+1, w), y0 = (int)fmaxf(cy-R*1.6f, ya), y1 = (int)fminf(cy+R*1.6f+1, yb); float ir = 1/R, izr = 1/(p[6]+.05f); float su = p[11]*37.7f, sv = p[11]*91.3f;
         for (int y = y0; y < y1; y++) { float ey = (y+.5f-cy)*ir; for (int x = x0; x < x1; x++) { float ex = (x+.5f-cx)*ir; float q = ex*ex+ey*ey; if (q > 2.56f) continue; float e = expf(-q*1.9f) - .0077f; int ux = ((int)((ex+su)*52)) & 255, uy = ((int)((ey+sv)*52)) & 255; float no = nz[uy*256+ux]; float zf = cl((1/iz[y*w+x]-z)*izr + .5f, 0, 1); float t = t0*e*(.25f+1.5f*no)*zf; tau[y*w+x] += t; float* o = rgb+(y*w+x)*3; o[0] += t*p[8]; o[1] += t*p[9]; o[2] += t*p[10]; } } } }

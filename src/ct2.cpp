@@ -1,7 +1,9 @@
 // Host: loads a scene, places the moving parts for each frame, traces, denoises and stores half-float frames.
 #include <embree4/rtcore.h>
 #include <OpenImageDenoise/oidn.hpp>
+#if defined(__x86_64__)
 #include <immintrin.h>
+#endif
 #include <unistd.h>
 #include <atomic>
 #include <algorithm>
@@ -14,6 +16,13 @@
 #include <thread>
 #include <vector>
 #include "ct2_ispc.h"
+#if defined(__x86_64__)
+static inline void fast_zero() { _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON); _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON); }
+static inline void half4(uint16_t* o, float a, float b, float c, float d) { _mm_storel_epi64((__m128i*)o, _mm_cvtps_ph(_mm_set_ps(d, c, b, a), 0)); }
+#else
+static inline void fast_zero() { uint64_t f; asm volatile("mrs %0, fpcr" : "=r"(f)); f |= 1ull << 24; asm volatile("msr fpcr, %0" : : "r"(f)); }
+static inline void half4(uint16_t* o, float a, float b, float c, float d) { __fp16 v[4] = {(__fp16)a, (__fp16)b, (__fp16)c, (__fp16)d}; memcpy(o, v, 8); }
+#endif
 using namespace std; typedef chrono::steady_clock Clk; static double sec(Clk::time_point a) { return chrono::duration<double>(Clk::now() - a).count(); }
 static double envd(const char* k, double d) { const char* v = getenv(k); return v ? atof(v) : d; }
 static vector<char> slurp(const char* p) { FILE* f = fopen(p, "rb"); if (!f) { perror(p); exit(1); } fseek(f, 0, SEEK_END); size_t n = ftell(f); rewind(f); vector<char> b(n); if (fread(b.data(), 1, n, f) != n) exit(1); fclose(f); return b; }
@@ -37,7 +46,13 @@ int main(int argc, char** argv) {
   auto t0 = Clk::now(); auto sb = slurp(argv[1]); const char* p = sb.data(); const int* hd = (const int*)p; p += 128; int nTex = hd[1], nTxl = hd[2], nMat = hd[3], nMesh = hd[4], nIns = hd[5]; const int ew = hd[6], eh = hd[7], pw = hd[8], ph = hd[9]; float suno = ((const float*)hd)[10]; const int* sp = hd + 11;
   auto take = [&](size_t bytes) { const char* q = p; p += (bytes + 15)/16*16; return q; };
   const int* texH = (const int*)take(nTex*20); const uint32_t* texD = (const uint32_t*)take((size_t)nTxl*4); const float* mat = (const float*)take((size_t)nMat*160); const float* envL = (const float*)take((size_t)ew*eh*12); const float* envH = (const float*)take((size_t)pw*ph*12);
-  char cfg[96]; snprintf(cfg, 96, "threads=%d%s", NTH, getenv("ISA") ? getenv("ISA") : ",isa=avx512,frequency_level=simd512"); RTCDevice dev = rtcNewDevice(cfg); vector<Mesh> ms(nMesh); vector<float> vN, vU, vR; vector<int> tI, tM, mT;
+  char cfg[96]; snprintf(cfg, 96, "threads=%d%s", NTH, getenv("ISA") ? getenv("ISA") :
+#if defined(__x86_64__)
+    ",isa=avx512,frequency_level=simd512"
+#else
+    ""
+#endif
+    ); RTCDevice dev = rtcNewDevice(cfg); vector<Mesh> ms(nMesh); vector<float> vN, vU, vR; vector<int> tI, tM, mT;
   for (auto& m : ms) {
     const int* h = (const int*)take(16); m.nv = h[0]; m.nt = h[1]; m.lat = h[2]; m.P = (const float*)take((size_t)m.nv*12); const float* N = (const float*)take((size_t)m.nv*12); const float* U = (const float*)take((size_t)m.nv*8); const int* T = (const int*)take((size_t)m.nt*12); const int* M = (const int*)take((size_t)m.nt*4);
     m.vb = vN.size()/3; m.tb = tM.size(); mT.push_back(m.tb); vN.insert(vN.end(), N, N + (size_t)m.nv*3); vR.insert(vR.end(), m.P, m.P + (size_t)m.nv*3); vU.insert(vU.end(), U, U + (size_t)m.nv*2); for (size_t i = 0; i < (size_t)m.nt*3; i++) tI.push_back(T[i] + m.vb); tM.insert(tM.end(), M, M + m.nt);
@@ -78,11 +93,11 @@ int main(int argc, char** argv) {
     for (int i = 0; i < ni; i++) { RTCGeometry g = rtcNewGeometry(dev, RTC_GEOMETRY_TYPE_INSTANCE); Mesh& m = ms[II[i*8]]; rtcSetGeometryInstancedScene(g, isdyn[II[i*8]] ? m.dyn : m.s); rtcSetGeometryTimeStepCount(g, II[i*8+3]); for (int k = 0; k < II[i*8+3]; k++) rtcSetGeometryTransform(g, k, RTC_FORMAT_FLOAT3X4_COLUMN_MAJOR, &xf[II[i*8+2] + k*12]); rtcSetGeometryMask(g, II[i*8+4] & 4 ? 4 : II[i*8+4] & 1 ? 2 : 3); rtcCommitGeometry(g); rtcAttachGeometryByID(tl, g, i); rtcReleaseGeometry(g); } rtcCommitScene(tl);
     C.W = W; C.H = H; C.maxB = BNC; C.nl = nl; C.spp = SPP; C.seed = fr + 1 + (int)envd("SEED", 0); C.clampI = envd("CLAMP", 10); C.pixA = 2*C.tanV/H*.7f; C.ew = ew; C.eh = eh; C.pw = pw; C.ph = ph; C.gw = gw; C.gh = gh; memcpy(&C.tNoise, sp, 36); C.suno = suno; C.tri = tI.data(); C.N = vN.data(); C.UV = vU.data(); C.R = vR.data(); C.tmat = tM.data(); C.mtri = mT.data(); C.inst = II.data(); C.xf = xf.data(); C.mat = mat; C.texH = texH; C.texD = texD; C.envL = envL; C.envH = envH; C.gP = gP.data(); C.gQ = gQ.data(); C.gA = gA.data(); C.lamps = Ls.data();
     fill(acc.begin(), acc.end(), 0.f); double tb = sec(tf); atomic<int> nx(0);
-    auto work = [&](int id) { _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON); _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON); TD& T = td[id]; int ti; while ((ti = nx++) < nt) { int xa = (ti % tw)*TILE, ya = (ti/tw)*TILE, n = 0; for (int j = 0; j < SPP; j++) for (int o : ord) { int x = xa + o % TILE, y = ya + o/TILE; if (x < W && y < H) { T.pix[n] = y*W + x; T.smp[n++] = j; } } ispc::render_batch(tl, &C, n, T.pix.data(), T.smp.data(), &T.s, acc.data()); } };
+    auto work = [&](int id) { fast_zero(); TD& T = td[id]; int ti; while ((ti = nx++) < nt) { int xa = (ti % tw)*TILE, ya = (ti/tw)*TILE, n = 0; for (int j = 0; j < SPP; j++) for (int o : ord) { int x = xa + o % TILE, y = ya + o/TILE; if (x < W && y < H) { T.pix[n] = y*W + x; T.smp[n++] = j; } } ispc::render_batch(tl, &C, n, T.pix.data(), T.smp.data(), &T.s, acc.data()); } };
     vector<thread> ts; for (int k = 1; k < NTH; k++) ts.emplace_back(work, k); work(0); for (auto& t : ts) t.join();
     double tr = sec(tf); vector<float> dep((size_t)W*H); const float k = 1.f/SPP; for (size_t i = 0; i < (size_t)W*H; i++) { const float* a = &acc[i*12]; for (int c = 0; c < 3; c++) { col[i*3+c] = a[c]*k; alb[i*3+c] = a[3+c]*k; nor[i*3+c] = a[6+c]*k; } dep[i] = a[9]*k; }
     const float* res = col; if (!getenv("NODN")) { flt.execute(); res = den; } if (getenv("AUX")) res = getenv("AUX")[0] == 'n' ? nor : alb; { const char* e; if (od.getError(e) != oidn::Error::None) { fprintf(stderr, "oidn: %s\n", e); return 1; } }
-    vector<uint16_t> hb((size_t)W*H*4); for (size_t i = 0; i < (size_t)W*H; i++) { __m128 v = _mm_set_ps(dep[i]*64, res[i*3+2], res[i*3+1], res[i*3]); _mm_storel_epi64((__m128i*)&hb[i*4], _mm_cvtps_ph(v, 0)); } FILE* f = fopen(ft, "wb"); fwrite(hb.data(), 2, hb.size(), f); fclose(f); rename(ft, fn); rtcReleaseScene(tl);
+    vector<uint16_t> hb((size_t)W*H*4); for (size_t i = 0; i < (size_t)W*H; i++) { half4(&hb[i*4], res[i*3], res[i*3+1], res[i*3+2], dep[i]*64); } FILE* f = fopen(ft, "wb"); fwrite(hb.data(), 2, hb.size(), f); fclose(f); rename(ft, fn); rtcReleaseScene(tl);
     for (int me = 0; me < nMesh; me++) if (ms[me].dirty && !isdyn[me]) ms[me].dirty = false;
     fprintf(stderr, "frame %d: setup %.2f trace %.2f total %.2f s\n", fr, tb, tr - tb, sec(tf));
   }
