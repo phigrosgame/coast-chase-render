@@ -308,7 +308,7 @@ class Crash(Shot):                                # everything that belongs to t
     def dark(s,t,g): return t>(2.41 if g=='flo1' else s.W.boom+.02)
     def focus(s): return None
 class S13(Crash):                                 # the blow, five times slower
-    n=110; T0=-.0790; rate=((0,.30),(9,.105),(46,.115),(80,.25),(112,.52)); sh=.5; seed=13; f=2.8; dustcol=(1.75,1.5,1.45); grade=dict(SIDE,exp=.50,con=1.45,lamp2=30,bloom=.7)
+    n=110; T0=-.0790; rate=((0,.30),(9,.105),(46,.115),(80,.25),(112,.52)); sh=.5; seed=13; f=2.8; dustcol=(1.12,.96,.95); grade=dict(SIDE,exp=.50,con=1.50,lamp2=30,bloom=.65)
     hero=None
     def cam(s,t):
         R,p=s.W.pose(max(t,-.02)); a=kf(t,[(-.07,0),(.10,.06),(.35,.35),(.9,.80)]); c=at(kf(t,[(-.07,-130.4),(.2,-131.3),(.9,-135.5)]),kf(t,[(-.07,-4.0),(.3,-4.4),(.9,-5.2)]),kf(t,[(-.07,.72),(.3,.85),(.9,.75)])); q=mix(at(-127.9,1.7,.72),p+np.array([0,0,.6]),kf(t,[(-.07,0),(.12,.35),(.3,.85),(.9,.95)])); return c,q,kf(t,[(-.07,31),(.4,29),(.9,31)]),0,.6+2.5*math.exp(-max(t,0)/.05)*(t>0)

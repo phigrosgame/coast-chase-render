@@ -163,9 +163,10 @@ def flatmesh(P,F,mat):                            # own corners per face, so edg
     V=np.array(V,f32); return V,np.array(N,f32),V[:,:2]*4,np.array(T,np.int32),np.full(len(T),S['mats'].index(mat),np.int32)
 def sheet(k,sz,th,mat,bend=0.):
     n=int(rg.integers(3,6)); a=np.sort(rg.random(n)*6.283); r=sz*rg.uniform(.45,1.,n); p=np.stack([r*np.cos(a),r*np.sin(a)],1); z=bend*(p[:,0]**2)/sz; P=np.concatenate([np.c_[p,z-th/2],np.c_[p,z+th/2]]); F=[tuple(range(n))[::-1],tuple(range(n,2*n))]+[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; return flatmesh(P,F,mat)
-def chunk(sz,mat):
-    from scipy.spatial import ConvexHull; q=rg.normal(0,1,(14,3)); q/=np.linalg.norm(q,axis=1,keepdims=True); q*=sz*rg.uniform(.6,1.,(14,1))*np.array([1,.75,.6]); h=ConvexHull(q); F=[]
-    for t,e in zip(h.simplices,h.equations): a,b,c=q[t]; F.append(tuple(t) if np.dot(np.cross(b-a,c-a),e[:3])>0 else tuple(t[::-1]))
+def chunk(sz,mat):                                # broken concrete: flat fracture faces with a rough grain
+    n=420; k=np.arange(n)+.5; ph=np.arccos(1-2*k/n); th=np.pi*(1+5**.5)*k; d=np.stack([np.cos(th)*np.sin(ph),np.sin(th)*np.sin(ph),np.cos(ph)],1); m=11; pn=rg.normal(0,1,(m,3)); pn/=np.linalg.norm(pn,axis=1,keepdims=True); pd=rg.uniform(.50,.95,m); r=np.minimum((pd/np.maximum(d@pn.T,1e-3)).min(1),1.25); wv=rg.normal(0,5.,(7,3)); r*=1+.035*np.sin(d@wv.T+rg.uniform(0,6,7)).sum(1)/2.6+rg.normal(0,.018,n); q=d*r[:,None]*sz*np.array([1,.78,.62])
+    from scipy.spatial import ConvexHull; T=ConvexHull(d).simplices; F=[]
+    for t in T: a,b,c=d[t]; F.append(tuple(t) if np.dot(np.cross(b-a,c-a),a+b+c)>0 else tuple(t[::-1]))
     return flatmesh(q,F,mat)
 def orb(r,mat): 
     V=[];F=[]; n,m=20,12
