@@ -1,5 +1,5 @@
 # python3 src/run.py S03 [first last] [w=1920 h=804 spp=0 step=1 out=out crf=9 pre=0]   renders frames first..last-1 of a shot and packs them into one 10-bit file
-import sys, os, subprocess, threading, time, pickle, numpy as np
+import sys, os, subprocess, threading, time, pickle, platform, numpy as np
 H_=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H_); R=os.path.dirname(H_)
 a=[x for x in sys.argv[1:] if '=' not in x]; k=dict(x.split('=',1) for x in sys.argv[1:] if '=' in x); W,H=int(k.get('w',1920)),int(k.get('h',804)); step=int(k.get('step',1)); out=k.get('out',R+'/out'); pre=int(k.get('pre',0)); NT=int(os.environ.get('NTH',os.cpu_count() or 2)); os.environ['NTH']=str(NT)
 import unpack; unpack.main()
@@ -17,7 +17,7 @@ def shot(name,f0,f1):
     spp=int(k.get('spp',0)) or S.spp; env=dict(os.environ,SPP=str(spp),NTH=str(NT)); 
     for q in os.listdir(T):
         if q.endswith('.rgbd') and 'keep' not in k: os.remove(T+'/'+q)
-    p=subprocess.Popen([R+'/bin/ct2',R+'/work/s1.scene',T+'/f.frames',T,str(W),str(H),'0',str(len(fr)),'1'],env=env,stderr=open(T+'/ct2.log','w'))
+    p=subprocess.Popen([R+('/bin-arm64' if platform.machine() in('aarch64','arm64') else '/bin')+'/ct2',R+'/work/s1.scene',T+'/f.frames',T,str(W),str(H),'0',str(len(fr)),'1'],env=env,stderr=open(T+'/ct2.log','w'))
     vf='x265' if not pre else 'x264'; cmd=[ff(),'-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb48le','-s','%dx%d'%(W,H),'-r','24','-i','-']+(['-c:v','libx264','-crf','19','-preset','veryfast','-pix_fmt','yuv420p'] if pre else ['-c:v','libx265','-crf',k.get('crf','9'),'-preset','medium','-x265-params','log-level=error:pools=%d'%NT,'-pix_fmt','yuv444p10le'])+[fin+'.part'+fin[-4:]]; e=subprocess.Popen(cmd,stdin=subprocess.PIPE); fire=S.fire(R) if hasattr(S,'fire') else None; t=time.time()
     for i,f in enumerate(fr):
         fn=T+'/%05d.rgbd'%i

@@ -1,7 +1,7 @@
 # finishing: haze, spray, drops, sparks, dust, fire, glow and film response over a linear picture
 import numpy as np, cv2, ctypes as ct, os, threading, time
 f32=np.float32; R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); NTH=int(os.environ.get('NTH',os.cpu_count() or 2)); cv2.setNumThreads(NTH)
-A_=ct.CDLL(R+'/bin/air.so'); X=ct.CDLL(R+'/bin/fx.so'); P=lambda a:a.ctypes.data_as(ct.c_void_p)
+import platform; BIN=R+('/bin-arm64' if platform.machine() in('aarch64','arm64') else '/bin'); A_=ct.CDLL(BIN+'/air.so'); X=ct.CDLL(BIN+'/fx.so'); P=lambda a:a.ctypes.data_as(ct.c_void_p)
 class Car(ct.Structure): _fields_=[(k,ct.c_float) for k in('x','y','z','yaw','amt','seed','adv','kap')]
 class Lamp(ct.Structure): _fields_=[('p',ct.c_float*3),('d',ct.c_float*3),('c',ct.c_float*3),('w',ct.c_float)]
 class Air(ct.Structure): _fields_=[('W',ct.c_int),('H',ct.c_int),('nc',ct.c_int),('nl',ct.c_int),('cam',ct.c_float*12),('tx',ct.c_float),('ty',ct.c_float),('haze',ct.c_float),('hh',ct.c_float),('seed',ct.c_float),('far',ct.c_float),('amb',ct.c_float*3),('sun',ct.c_float*3),('eta',ct.c_float),('beam',ct.c_float),('hz',ct.c_float*3)]
