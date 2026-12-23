@@ -81,14 +81,20 @@ class Shot:
             if c is None: continue
             Ra,pa=c.pose(t0); Rb,pb=c.pose(t1); Rm,pm=c.pose(t); I+=carinst(o,c.name,Ra,pa,Rb,pb,c.spin(t0),c.spin(t1),c.steer); L+=carlamps(c.name,Rm,pm,s.lights[i]); BL+=beams(c.name,Rm,pm,g['lamp' if i==0 else 'lamp2']*s.lights[i]); cars.append(c.trail(t,g[nm]*s.trailamt[i],(.13,.61)[i])); am.append(g['dropamt'][i])
         g['dropamt']=am; J=dict(fr=f,time=t,step=(t1-t0)*max([c.v(t) for c in(s.hero,s.rival) if c] or [0]),cars=cars,lamps=BL,streaks=[],puffs=[],fade=s.fade(f))
-        s.o=o; moved=s.dyn(t0,t1); beacons(t,L,I,s.beaconskip(t))
+        s.o=o; moved=s.dyn(t0,t1); mv=s.props(t0,t1); beacons(t,L,I,s.beaconskip(t))
         for nm,mesh,X in o.i['dyn']:
             if nm in s.dynskip: continue
+            if '#' in nm:                         # several parts that move as one thing
+                g_,r_=nm.split('#')
+                if r_[0]=='g' and s.dark(t,g_): continue
+                W_=mv.get(g_); I.append((mesh,0,[X] if W_ is None else [flat(w@unflat(X)) for w in W_],())); continue
             q=moved.get(nm); I.append((mesh,0,[X] if q is None else [flat(m) for m in q[0]],()) if q is None or len(q)<2 else (mesh,q[1],[flat(m) for m in q[0]],q[2]))
         s.extra(t0,t1,J,L,I); c0=s.view(t0); c1=s.view(t1); cm=s.view(t); J.update(cam=cm[0],cam0=c0[0],cam1=c1[0],tan=7.538/cm[1]); J['streaks']=np.concatenate(J['streaks']) if len(J['streaks']) else []; J['puffs']=np.concatenate(J['puffs']) if len(J['puffs']) else []
         o.frame(c0[0],c1[0],J['tan'],cm[2],cm[1]*1e-3/s.f/2,t,L,I,bent=s.bent); return J,g
     def dyn(s,t0,t1): return {}
     def beaconskip(s,t): return False
+    def props(s,t0,t1): return {}
+    def dark(s,t,g): return False
     def view(s,t):
         q=s.cam(t); p,tg=np.array(q[0],float),np.array(q[1],float); lens=q[2] if len(q)>2 else s.lens; roll=q[3] if len(q)>3 else 0.; k=q[4] if len(q)>4 else 1.; foc=q[5] if len(q)>5 else None
         d=np.linalg.norm(tg-p); dp=shake(t,40+s.seed,.010*k,1.7)+shake(t,50+s.seed,.0035*k,8.3)+shake(t,60+s.seed,.0012*k,19.); da=shake(t,70+s.seed,.0075*k,1.1)+shake(t,80+s.seed,.0021*k,7.1)+shake(t,90+s.seed,.0008*k,17.); C=look(p+dp,tg+dp,roll+da[2]*.6); r,u,fw=C[3:6],C[6:9],C[9:12]; fw=fw+r*da[0]+u*da[1]; fw/=np.linalg.norm(fw); r=np.cross(fw,u); r/=np.linalg.norm(r); u=np.cross(r,fw); return np.concatenate([C[:3],r,u,fw]),lens,(foc if foc else d)
@@ -97,33 +103,33 @@ def mix(a,b,t): return np.asarray(a,float)*(1-t)+np.asarray(b,float)*t
 V=52.
 # ================================================================ the shots
 class S01(Shot):                                  # dawn, empty road; two pairs of lights come round the bend and rush past
-    n=112; grade=FRONT; sh=.34; f=3.5; spp=24; seed=1
+    n=110; grade=FRONT; sh=.34; f=3.5; spp=24; seed=1
     def __init__(s): S=lambda t:-20+V*(104/FPS-t); s.hero=Path('hero',S,lambda t:kf(t,[(0,1.2),(2.2,.9),(3.2,-.4),(4.4,-1.0)]),k=1); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,17),(2.5,11),(4.6,8.0)]),lambda t:kf(t,[(0,-1.4),(1.4,1.5),(2.8,1.9),(4.4,1.0)]),k=7)
     def cam(s,t): p=at(-20,-4.75,kf(t,[(0,3.6),(4.7,.78)])); b=kf(t,[(0,14),(3.2,13),(4.1,9.5),(4.7,12)])*D; return p,p+np.array([math.sin(b),math.cos(b),kf(t,[(0,-.035),(4.5,.015)])])*40,kf(t,[(0,38),(4.7,34)]),0,.35,60 if t<3.4 else None
     def view(s,t): q=super().view(t); return q[0],q[1],min(60,max(5.,s.hero.S(t)+20+3))
     def fade(s,f): return ss(4,40,f)
 class S02(Shot):                                  # panning with both cars from the sea side
-    n=56; grade=dict(SIDE,exp=.66); sh=.38; f=2.8; seed=2
+    n=60; grade=dict(SIDE,exp=.66); sh=.38; f=2.8; seed=2
     def __init__(s): S=lambda t:122-V*t; s.hero=Path('hero',S,lambda t:-.6+.35*math.sin(t*2.1),k=2); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,8.6),(1.2,7.3),(2.4,6.5)]),lambda t:-.2+.7*math.sin(t*2.4+1),k=8)
-    def cam(s,t): sc=s.hero.S(t); p=at(kf(t,[(0,104),(2.4,16)]),13.5,2.5); m=at(sc+kf(t,[(0,3.6),(1.1,2.4),(2.4,2.9)]),-.4,.72); return p,m,kf(t,[(0,56),(1.2,47),(2.4,50)]),0,.6
+    def cam(s,t): sc=s.hero.S(t); p=at(kf(t,[(0,104),(2.55,10)]),13.5,2.5); m=at(sc+kf(t,[(0,3.6),(1.1,2.4),(2.4,2.9)]),-.4,.72); return p,m,kf(t,[(0,56),(1.2,47),(2.4,50)]),0,.6
 class S03(Shot):                                  # from the car in front: hero, and the lights that fill its mirrors
-    n=78; grade=FRONT; lens=31; seed=3
+    n=80; grade=FRONT; lens=31; seed=3
     def __init__(s): S=lambda t:214-V*t; s.hero=Path('hero',S,lambda t:kf(t,[(0,.9),(.7,1.0),(1.5,-.35),(2.3,.9),(3.3,.5)]),k=3); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,10.5),(1.2,8.3),(2.2,8.0),(3.3,6.6)]),lambda t:kf(t,[(0,-1.8),(.8,-1.9),(1.7,1.7),(2.5,-1.6),(3.3,-1.9)]),k=9)
     def cam(s,t): p=rel(s.hero,t,(-3.3+.9*t*.4,kf(t,[(0,-9.0),(3.2,-6.3)]),.50)); p[:2]+=(at(s.hero.S(t),0)-at(s.hero.S(t),s.hero.U(t)-.8))[:2]*.7; return p,rel(s.hero,t,(-.35,.3,.88)),kf(t,[(0,33),(3.2,30)]),-1.2*D,1.15
 class S04(Shot):                                  # an arm's length from the front wheel
-    n=44; grade=SIDE; lens=33; seed=4
+    n=40; grade=SIDE; lens=33; seed=4
     def __init__(s): S=lambda t:36-V*t; s.hero=Path('hero',S,lambda t:.4+.12*math.sin(t*3),k=4); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,9.2),(1.8,7.4)]),lambda t:-1.3+.5*math.sin(t*2.2),k=10)
     def cam(s,t): return rel(s.hero,t,(kf(t,[(0,3.35),(1.8,3.7)]),kf(t,[(0,-3.1),(1.8,-2.0)]),kf(t,[(0,.34),(1.8,.55)]))),rel(s.hero,t,(.45,.55,.60)),35,.6*D,1.3
 class S05(Shot):                                  # the pursuer, seen from the hero's tail through its spray
-    n=46; grade=dict(FRONT,exp=.34); lens=27; seed=5
-    def __init__(s): S=lambda t:176-V*t; s.hero=Path('hero',S,lambda t:.3-.5*math.sin(t*2.6),k=5); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,11.),(1.0,8.2),(1.92,6.1)]),lambda t:kf(t,[(0,1.6),(.8,-.9),(1.92,.35)]),k=11); s.trailamt=(.45,1.)
+    n=50; grade=dict(FRONT,exp=.34); lens=27; seed=5
+    def __init__(s): S=lambda t:176-V*t; s.hero=Path('hero',S,lambda t:.3-.5*math.sin(t*2.6),k=5); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,11.),(1.0,8.2),(2.1,6.3)]),lambda t:kf(t,[(0,1.6),(.8,-.9),(1.92,.35)]),k=11); s.trailamt=(.45,1.)
     def cam(s,t): return rel(s.hero,t,(-.55,2.9,.56)),rel(s.rival,t,(.0,-1.6,.60)),29,1.0*D,1.5
 class S06(Shot):                                  # from the pursuer's bonnet: the red tail coming closer
-    n=48; grade=dict(REAR,dropl=.22); lens=25; seed=6
-    def __init__(s): S=lambda t:236-V*t; s.hero=Path('hero',S,lambda t:kf(t,[(0,-1.0),(.8,1.3),(1.5,-.7),(2,.2)]),k=6); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,9.),(1.2,7.0),(2,5.7)]),lambda t:kf(t,[(0,-.3),(.5,-.6),(1.1,1.0),(1.8,-.4),(2,.1)]),k=12)
+    n=50; grade=dict(REAR,dropl=.22); lens=25; seed=6
+    def __init__(s): S=lambda t:236-V*t; s.hero=Path('hero',S,lambda t:kf(t,[(0,-1.0),(.8,1.3),(1.5,-.7),(2,.2)]),k=6); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,9.),(1.2,7.0),(2.12,5.75)]),lambda t:kf(t,[(0,-.3),(.5,-.6),(1.1,1.0),(1.8,-.4),(2,.1)]),k=12)
     def cam(s,t): R,p=s.rival.pose(t); return R@np.array([.42,-.95,1.12])+p,rel(s.hero,t,(0,1.5,.72))*.85+(R@np.array([.4,-9.,.7])+p)*.15,25,0,1.2
 class S07(Shot):                                  # rammed from behind
-    n=62; trailamt=(.42,.5); grade=dict(SIDE,exp=.80,con=1.5); lens=33; seed=7; tc=1.12
+    n=60; trailamt=(.42,.5); grade=dict(SIDE,exp=.80,con=1.5); lens=33; seed=7; tc=1.2
     def __init__(s):
         tc=s.tc; S0_=lambda t:150-V*t; push=lambda t:-2.6*(1-math.exp(-1.6*max(t-tc,0)))/1.6*1.0; S=lambda t:S0_(t)+push(t); os_=lambda t,A,w,k:A*math.exp(-k*(t-tc))*math.sin(w*(t-tc)) if t>tc else 0.
         s.hero=Path('hero',S,lambda t:-.5+os_(t,.55,5.2,1.3),psi=lambda t:os_(t,.17,8.2,2.2),pit=lambda t:os_(t,-.030,13,5),k=7); s.rival=Path('rival',lambda t:S0_(t)+push(t)*.45+kf(t,[(0,9.4),(.55,8.3),(tc,5.02),(tc+.10,5.03),(tc+.5,5.9),(tc+1.4,7.6)]),lambda t:kf(t,[(0,-.3),(tc,-.28),(tc+1,.4)]),psi=lambda t:os_(t,-.05,9,3),pit=lambda t:os_(t,.045,12,5),k=13)
@@ -137,7 +143,7 @@ class S07(Shot):                                  # rammed from behind
         for m,b in s.bits:
             if t>b.t0: I.append((m,0,[flat(b.at(t0)),flat(b.at(t1))],()))
 class S08(Shot):                                  # side by side, door against door
-    n=82; grade=FRONT; lens=36; seed=8; hits=(1.32,2.46)
+    n=80; grade=FRONT; lens=36; seed=8; hits=(1.25,2.50)
     def __init__(s):
         a,b=s.hits; S=lambda t:186-V*t; s.hero=Path('hero',S,lambda t:kf(t,[(0,-.9),(1.0,-.75),(a,-.86),(a+.35,-1.55),(1.95,-1.2),(b,-1.0),(b+.35,-1.85),(3.5,-1.5)]),psi=lambda t:sum(.045*math.exp(-4*(t-h))*math.sin(11*(t-h)) for h in s.hits if t>h),k=8); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,6.2),(.9,.9),(1.6,.35),(3.5,-.25)]),lambda t:kf(t,[(0,2.0),(.6,2.35),(1.0,2.2),(a,1.385),(a+.3,1.75),(1.95,2.3),(b,1.245),(b+.3,1.7),(3.5,1.9)]),psi=lambda t:sum(-.05*math.exp(-4*(t-h))*math.sin(12*(t-h)) for h in s.hits if t>h),k=14)
         s.sp=[]
@@ -149,7 +155,7 @@ class S08(Shot):                                  # side by side, door against d
         for h in s.hits:
             if h<t<h+.2: L.append(glow(rel(s.hero,t,(1.13,-.6,.6)),16*(1-(t-h)/.2)*(.6+.4*n1d(t*40,3))))
 class S09(Shot):                                  # the black car ground along the guard rail
-    n=62; grade=dict(REAR,spray=.05,spray2=.12); lens=30; seed=9; t0_,t1_=.30,2.3
+    n=60; grade=dict(REAR,spray=.05,spray2=.12); lens=30; seed=9; t0_,t1_=.30,2.3
     def __init__(s):
         S=lambda t:112-V*t; s.rival=Path('rival',lambda t:S(t)+.3*t,lambda t:kf(t,[(0,3.4),(.30,4.74),(2.2,4.74),(2.7,4.1)]),psi=lambda t:.018*n1d(t*7,3) if t>.3 else 0,rol=lambda t:.02*ss(.3,.4,t)+.008*n1d(t*15,6),rough=1.8,k=15); s.hero=Path('hero',lambda t:S(t)-.7,lambda t:s.rival.U(t)-kf(t,[(0,2.9),(.25,2.27),(1.5,2.26),(1.9,2.6),(2.7,3.4)]),rough=1.4,k=9); s.sp=[]
         for j,(y,z,n,c0) in enumerate(((-1.9,.62,2300,3.),(-.4,.66,2600,3.),(1.35,.70,3600,3.6),(-1.2,.52,1500,2.4))):
@@ -160,15 +166,15 @@ class S09(Shot):                                  # the black car ground along t
         if s.t0_<t<s.t1_: L+=[glow(rel(s.rival,t,(1.25,y,.62)),(9+7*n1d(t*21,i))*1.0,.06) for i,y in enumerate((-1.2,1.3))]
 
 class S10(Shot):                                  # from above: the road ahead is half closed
-    n=66; grade=dict(REAR,spray=.55,spray2=.5,exp=.74,con=1.55,haze=.0006); lens=30; seed=10; f=2.8
+    n=70; grade=dict(REAR,spray=.55,spray2=.5,exp=.74,con=1.55,haze=.0006); lens=30; seed=10; f=2.8
     def __init__(s): S=lambda t:44-50*t; s.hero=Path('hero',S,lambda t:kf(t,[(0,-.4),(.9,-1.6),(2,-2.1),(2.8,-2.1)]),k=16); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,2.6),(1.2,.6),(2.8,1.2)]),lambda t:kf(t,[(0,3.1),(.8,1.35),(1.05,1.0),(1.4,1.5),(2.8,1.7)]),k=17)
-    def cam(s,t): S_=s.hero.S(t); p=at(S_+kf(t,[(0,1.5),(1.2,6.5),(2.8,16)]),kf(t,[(0,1.6),(2.8,.6)]),kf(t,[(0,17),(1.3,12.5),(2.8,7.2)])); q=at(S_-kf(t,[(0,-.2),(1.2,6),(2.8,34)]),kf(t,[(0,.9),(2.8,-.2)]),kf(t,[(0,.5),(2.8,1.4)])); return p,q,kf(t,[(0,27),(2.8,30)]),kf(t,[(0,.10),(1.4,0)]),1.1
+    def cam(s,t): S_=s.hero.S(t); return at(S_+kf(t,[(0,4.2),(1.1,9.5),(2.0,15.5),(2.8,17.5)]),kf(t,[(0,1.3),(2.8,.5)]),kf(t,[(0,18.5),(1.1,14.5),(2.0,10.2),(2.8,8.4)])),at(S_-kf(t,[(0,-.4),(1.1,1.2),(2.0,8.5),(2.8,15)]),kf(t,[(0,.5),(2.8,.1)]),.3),kf(t,[(0,28),(2.8,29)]),kf(t,[(0,.10),(1.4,0)]),1.0
 class S11(Shot):                                  # behind both: the open lane is taken, the other one ends
-    n=66; grade=dict(REAR,spray=.12,spray2=.12); lens=31; seed=11
+    n=60; grade=dict(REAR,spray=.12,spray2=.12); lens=31; seed=11
     def __init__(s): S=lambda t:6-50*t; s.hero=Path('hero',lambda t:S(t)-kf(t,[(0,.4),(1.2,2.2),(2.8,8.2)]),lambda t:kf(t,[(0,-1.7),(.9,-1.35),(1.4,-2.1),(2.8,-2.25)]),k=18); s.rival=Path('rival',lambda t:S(t)+kf(t,[(0,0),(2.3,0),(2.8,.5)]),lambda t:kf(t,[(0,1.9),(.8,1.1),(1.15,.97),(1.6,1.75),(2.8,1.62)]),pit=lambda t:.030*ss(2.2,2.45,t),k=19); s.H=None
-    def cam(s,t): S_=s.rival.S(t); return at(S_+kf(t,[(0,8.6),(1.4,7.4),(2.8,7.0)]),kf(t,[(0,-.3),(1.4,.1),(2.8,.9)]),kf(t,[(0,.95),(2.8,.78)])),at(S_-3,kf(t,[(0,.1),(2.8,.35)]),.86),kf(t,[(0,33),(2.8,29)]),-.8*D,1.35
+    def cam(s,t): S_=s.rival.S(t); return at(S_+kf(t,[(0,8.6),(1.4,7.4),(2.8,7.0)]),kf(t,[(0,-.3),(1.4,-.1),(2.8,.3)]),kf(t,[(0,.95),(1.1,1.5),(2.8,2.15)])),at(S_-kf(t,[(0,3),(2.8,9)]),kf(t,[(0,.1),(2.8,.0)]),.80),kf(t,[(0,33),(2.8,28)]),-.8*D,1.35
     def dyn(s,t0,t1):
-        if s.H is None: s.H=cones(s.o,s.rival,0,2.8,seed=4)
+        if s.H is None: s.H=cones(s.o,s.rival,0,2.8,seed=4,up=(4.5,9.0))
         return parts(s.H,t0,t1)
     def extra(s,t0,t1,J,L,I):
         t=.5*(t0+t1)
@@ -259,8 +265,9 @@ class Crash(Shot):                                # everything that belongs to t
                 hp=lambda t,g,p=p:(W.pose(t)[0]@(p+g.normal(0,.22,3))+W.pose(t)[1],None); hv=lambda t,q,g:fw*g.uniform(8,30)+lf*g.normal(0,4.5)+z*g.uniform(.5,8); sets+=[(K,46,(t0,t0+T),hp,hv,(.3,1.4),.05),(N_,16,(t0,t0+T),hp,hv,(.5,1.6),.05),(G,90,(t0,t0+T),hp,hv,(.6,2.),.012)]
             C['P']=Pieces(sets,5.2); X={n:x for n,m,x in s.idx()['dyn']}; H={}
             for n,v,w in(('dyn_barA',fw*7.6+lf*2.6+z*2.0,(1.6,2.2,2.6)),('dyn_barB',fw*4.2+lf*3.6+z*.7,(-.6,1.4,-2.2)),('dyn_bar0',fw*6.4-lf*1.5+z*1.7,(-1.,2.4,-1.7)),('dyn_bar1',fw*3.6-lf*.5+z*.5,(.3,.9,.8)),('dyn_bar2',fw*1.8+z*.2,(0,.35,-.3))): H[n]=thrown(X[n],(0,.03,.55),{'dyn_barA':0.,'dyn_barB':.012,'dyn_bar0':.024,'dyn_bar1':.05,'dyn_bar2':.08}[n],v,w,r=np.array([.78,.22,.55]),T=4.,e=.15,mu=.8)
-            C['H']=H; C['M']=[Body(.004,at(-129.7,2.0,1.18),fw*21+lf*3+z*8.5,(20,9,3),r=.07,T=4.,e=.5),Body(.016,at(-129.3,3.4,1.18),fw*13+lf*5+z*6.5,(9,20,3),r=.07,T=4.,e=.5)]
-            c0=lambda t:at(-128.95-6*max(t,0),1.9,.45); C['S']=[Sparks(1500,0,.085,lambda t:c0(t)+0,lambda t:fw*26,cone=15,up=8,I=170,seed=61,carry=(.2,1.2),life=(.25,1.2),w=(.0009,.0026)),Sparks(700,.0,.05,lambda t:at(-128.95,2.4,.25),lambda t:fw*8,cone=14,up=7,I=150,seed=62,life=(.2,.9))]
+            C['H']=H; b=W.boom; prop=lambda t0,c,v,w,r:Body(t0,c,v,w,r=np.array(r,float),c=c,T=5.,e=.25,mu=.7); C['G']={'flo1':prop(2.40,at(-200.8,-6.25,.55),fw*13+z*5+lf*1.5,lf*-7+z*3,(.6,.6,.62)),'gen':prop(2.585,at(-203,-5.7,.35),fw*9+z*6.5+lf*3,lf*-6+fw*4,(.6,.8,.4)),'flo2':prop(b+.05,at(-211.8,-6.1,.55),fw*9+z*6.5+lf*2.5,lf*-8+z*4,(.6,.6,.62)),'tyre':prop(b+.04,at(-210.5,-5.9,.2),fw*10+z*9+lf*3,lf*-9,(.33,.33,.12))}
+            C['M']=[Body(.004,at(-129.7,2.0,1.18),fw*21+lf*3+z*8.5,(20,9,3),r=.07,T=4.,e=.5),Body(.016,at(-129.3,3.4,1.18),fw*13+lf*5+z*6.5,(9,20,3),r=.07,T=4.,e=.5)]
+            c0=lambda t:at(-128.95-6*max(t,0),1.9,.45); C['S']=[Sparks(1050,0,.085,lambda t:c0(t)+0,lambda t:fw*26,cone=15,up=8,I=170,seed=61,carry=(.2,1.2),life=(.25,1.2),w=(.0009,.0026)),Sparks(700,.0,.05,lambda t:at(-128.95,2.4,.25),lambda t:fw*8,cone=14,up=7,I=150,seed=62,life=(.2,.9))]
             for i,(t0,T,p,d,dep) in enumerate(W.D[:3]):
                 hp=lambda t,p=p:W.pose(t)[0]@p+W.pose(t)[1]; C['S'].append(Sparks(1300,t0-.01,t0+T+.12,hp,lambda t,hp=hp:(W.vel(t,hp(t))*[1,1,0]),cone=7,up=4.5,I=160,seed=70+i,carry=(.35,1.),life=(.25,1.1),w=(.0009,.0026)))
             dp=lambda t,g:at(-129.0+g.normal(0,.35),g.uniform(.7,3.1),g.uniform(.05,1.05)); dv=lambda t,p,g:fw*g.uniform(-9,30)+lf*g.normal(0,7.5)+z*g.uniform(-.5,9.5); C['D']=[Dust(420,0,.06,dp,dv,r=(.08,.34),grow=1.15,tau=1.25,life=1.9,drag=4.2,seed=81)]
@@ -297,9 +304,59 @@ class Crash(Shot):                                # everything that belongs to t
         for t_,T,p,d,dep in W.D[:3]:
             if t_<t<t_+T+.08: L.append(glow(R0_@p+p0+np.array([0,0,.12]),60*(1-(t-t_)/(T+.08)),.12))
     def beaconskip(s,t): return t>0
+    def props(s,t0,t1): return {g:(b.at(t0)@M(np.eye(3),-b.c),b.at(t1)@M(np.eye(3),-b.c)) for g,b in s.C['G'].items() if t1>b.t0}
+    def dark(s,t,g): return t>(2.41 if g=='flo1' else s.W.boom+.02)
     def focus(s): return None
 class S13(Crash):                                 # the blow, five times slower
-    n=112; T0=-.072; rate=((0,.30),(9,.105),(46,.115),(80,.25),(112,.52)); sh=.5; seed=13; f=2.8; dustcol=(1.75,1.5,1.45); grade=dict(SIDE,exp=.50,con=1.45,lamp2=30,bloom=.7)
+    n=110; T0=-.0790; rate=((0,.30),(9,.105),(46,.115),(80,.25),(112,.52)); sh=.5; seed=13; f=2.8; dustcol=(1.75,1.5,1.45); grade=dict(SIDE,exp=.50,con=1.45,lamp2=30,bloom=.7)
     hero=None
     def cam(s,t):
         R,p=s.W.pose(max(t,-.02)); a=kf(t,[(-.07,0),(.10,.06),(.35,.35),(.9,.80)]); c=at(kf(t,[(-.07,-130.4),(.2,-131.3),(.9,-135.5)]),kf(t,[(-.07,-4.0),(.3,-4.4),(.9,-5.2)]),kf(t,[(-.07,.72),(.3,.85),(.9,.75)])); q=mix(at(-127.9,1.7,.72),p+np.array([0,0,.6]),kf(t,[(-.07,0),(.12,.35),(.3,.85),(.9,.95)])); return c,q,kf(t,[(-.07,31),(.4,29),(.9,31)]),0,.6+2.5*math.exp(-max(t,0)/.05)*(t>0)
+
+class S14(Crash):                                 # it comes rolling down the road and past the lens
+    n=90; T0=.66; rate=((0,.50),(20,.40),(36,.56),(64,.54),(90,.50)); sh=.42; seed=14; f=2.8; dustcol=(1.0,1.0,1.1); grade=dict(SIDE,exp=.98,con=1.48,lamp2=0,sat=1.15)
+    def cam(s,t):
+        R,p=s.W.pose(t); q0=np.array([p[0],p[1],p[2]*.8+.25]); lead=s.W.pose(min(t+.10,3.))[1]; a=mix(q0,lead,.4); a[2]=max(a[2],.5); return at(-187.5,2.3,kf(t,[(.6,.55),(1.9,.75),(2.6,1.0)])),a,kf(t,[(.6,44),(1.3,34),(1.8,22),(2.2,24),(2.7,30)]),kf(t,[(.6,0),(1.8,.05),(2.6,-.02)]),1.0+1.6*sum(math.exp(-max(t-d[0],0)/.09)*(t>d[0]) for d in s.W.D[:3])
+
+def fireglow(J,L,I,lamps,gain=1.):                # the flames light the road and the rocks, and shine in the wet
+    for q in lamps[0][:9]: L.append(ball(q[:3],[v*gain for v in q[3:6]],q[6],1))
+    for q in lamps[1][:34]: k=q[6]*1.45/.07; I.append(('@amber',5,[[k,0,0,0,k,0,0,0,k,*q[:3]]],tuple(v*gain*.62 for v in q[3:6])))
+class S15(Crash):                                 # into the drums
+    n=100; T0=2.315; rate=((0,.46),(16,.40),(24,.36),(50,.42),(104,.46)); sh=.5; seed=15; f=2.8; grade=dict(SIDE,exp=.66,con=1.42,lamp2=0,sat=1.12,bloom=.95,haze=.0008)
+    def __init__(s):
+        super().__init__(); import fire; b=s.W.boom; s.cloud=fire.Cloud('S15','boom',[.5*(s.T(f-s.sh/2)+s.T(f+s.sh/2))-b for f in range(s.n)]); s.burnt=lambda t:.95*ss(b+.05,b+1.0,t); fw=at(-208,-6)-at(-207,-6); lf=at(-207,-5)-at(-207,-6); z=np.array([0,0,1.]); s.K=S15.drums(s)
+        c=lambda t:at(-206.8,-6.0,1.0); s.sp=[Sparks(900,b,b+.34,c,lambda t:fw*6+z*6,cone=27,up=13,I=130,seed=151,carry=(.2,1.6),life=(.3,2.4),w=(.0020,.0085)),Sparks(420,b+.2,b+1.3,c,lambda t:z*8,cone=12,up=9,I=80,seed=152,life=(.6,2.6),w=(.002,.006))]; s.sp[0].k=s.sp[0].k*.5
+    def drums(s):
+        b=s.W.boom; X={n:x for n,m,x in s.idx()['dyn']}; r=np.random.default_rng(5); K={}; fw=at(-208,-6)-at(-207,-6); lf=at(-207,-5)-at(-207,-6); z=np.array([0,0,1.])
+        for i in range(8): n='dyn_drum%d'%i; p=X[n][9:12]; d=(p-at(-206.6,-6.3)); d[2]=0; d/=np.linalg.norm(d)+1e-6; v=d*r.uniform(5,13)+fw*r.uniform(2,10)+lf*r.uniform(-1,5)+z*r.uniform(8,17); K[n]=thrown(X[n],(0,0,.45),b+[0,.05,.02,.11,.06,.2,.24,.3][i],v,r.normal(0,8,3),r=np.array([.3,.3,.45]),T=5.,e=.3)
+        return K
+    def dyn(s,t0,t1): H=dict(parts(s.C['H'],t0,t1)); H.update(parts(s.K,t0,t1)); return H
+    def cam(s,t): b=s.W.boom; p=s.W.pose(min(t,b+.1))[1]; k=9*math.exp(-max(t-b-.02,0)/.16)*(t>b+.02); return at(kf(t,[(2.29,-223.5),(4.2,-225.5)]),kf(t,[(2.29,1.2),(4.2,1.7)]),kf(t,[(2.29,.85),(4.2,1.05)])),mix(p*[1,1,.6]+[0,0,.8],at(-207,-5.2,kf(t,[(b,1.6),(b+.6,4.2),(b+1.6,6.0)])),ss(b-.10,b+.35,t)),kf(t,[(2.29,36),(b,31),(b+.7,24),(4.2,22)]),0,1.0+k
+    def extra(s,t0,t1,J,L,I):
+        super().extra(t0,t1,J,L,I); J['streaks']+=[q.draw(t0,t1) for q in s.sp]; J['cloud']=J['fr']; fireglow(J,L,I,s.cloud.lamps[J['fr']])
+    def fire(s,R): return lambda img,z,J,o,C:s.cloud.draw(J['cloud'],img,z,J,C)
+
+class S16(Crash):                                 # the red car slides to a stop with the fire behind it
+    n=90; T0=0; rate=((0,1.),(1,1.)); sh=.36; seed=16; f=2.4; grade=dict(SIDE,exp=.62,con=1.42,lamp2=0,sat=1.14,bloom=.95,haze=.0008,spray=.75)
+    def __init__(s):
+        super().__init__(); import fire; b=s.W.boom; s.TT=b+.52+np.arange(s.n+3)/FPS; s.cloud=fire.Cloud('S16','boom',[.5*(s.T(f-s.sh/2)+s.T(f+s.sh/2))-b for f in range(s.n)]); s.burnt=lambda t:.95*ss(b+.05,b+1.0,t); s.K=S15.drums(s); t0=b+.52; v0,ac=19.5,6.4; te=v0/ac; X=lambda t:min(t-t0,te); S=lambda t:-221.6-v0*X(t)+.5*ac*X(t)**2
+        s.hero=Path('hero',S,lambda t:kf(t-t0,[(-.1,-1.9),(1.2,-1.0),(3.2,.15)]),psi=lambda t:kf(t-t0,[(-.2,.10),(.9,.62),(2.2,1.52),(3.05,1.74),(3.3,1.73)]),rol=lambda t:-.030*ss(0,.8,t-t0)*(1-ss(te-.05,te+.12,t-t0))+.013*math.exp(-5*max(t-t0-te,0))*math.sin(15*max(t-t0-te,0)),k=22); s.hero.spin=lambda t:0.7; s.t0=t0
+    def dyn(s,t0,t1): H=dict(parts(s.C['H'],t0,t1)); H.update(parts(s.K,t0,t1)); return H
+    def cam(s,t): u=t-s.t0; c=s.hero.pose(t)[1]; return at(kf(u,[(0,-262.5),(3.9,-260.8)]),kf(u,[(0,1.0),(3.9,1.7)]),kf(u,[(0,.46),(3.9,.62)])),mix(c+np.array([0,0,.85]),at(-207,-5.6,5.0),kf(u,[(0,.16),(2.5,.24),(3.9,.30)])),kf(u,[(0,46),(2.2,35),(3.9,34)]),-.6*D,.9,np.linalg.norm(c-at(-262,1.2,.5))
+    def extra(s,t0,t1,J,L,I): super().extra(t0,t1,J,L,I); J['cloud']=J['fr']; fireglow(J,L,I,s.cloud.lamps[J['fr']],1.15)
+    def fire(s,R): return lambda img,z,J,o,C:s.cloud.draw(J['cloud'],img,z,J,C)
+class Back(Path):                                 # a car driving the other way, back up the road
+    def pose(s,t):
+        s0,u0=s.S(t),s.U(t); v=max(-s.v(t),.5); du=(s.U(t+.02)-s.U(t-.02))/.04; a=center(s0)[2]; s.steer=s.stx(t); k=s.k; return euler((.0025*n1d(t*3,k)+s.pit(t),.003*n1d(t*2.3,k+1),-a+math.pi-math.atan2(du,v)+s.psi(t))),at(s0,u0,zroad(s0,u0)+.003*n1d(t*3.1,k+2))
+    def spin(s,t): return s.S(t)/CARS[s.name]['rad']
+    def trail(s,t,amt,seed): q=super().trail(t,amt,seed); q[4]=0.; return q
+class S17(Crash):                                 # afterwards: the red car drives home past the fire, into the morning
+    n=130; T0=0; rate=((0,1.),(1,1.)); sh=.36; seed=17; f=3.2; spp=24; grade=dict(FRONT,exp=.36,lamp=30,lamp2=0,bloom=.8,haze=.0009)
+    def __init__(s):
+        super().__init__(); import fire; b=s.W.boom; s.TT=b+15.+np.arange(s.n+3)/FPS; s.t0=s.TT[0]; s.cloud=fire.Cloud('S17','burn',[.5*(s.T(f-s.sh/2)+s.T(f+s.sh/2))-s.t0+.1 for f in range(s.n)]); s.burnt=lambda t:1.; s.K=S15.drums(s); s.hero=Back('hero',lambda t:-238.5+kf(t-s.t0,[(0,0),(1,6.6),(2,15.2),(3,25.6),(4,37.8),(5.6,60)]),lambda t:kf(t-s.t0,[(0,-1.6),(1.6,1.7),(3.,2.2),(5.6,1.8)]),k=22)
+    def dyn(s,t0,t1): H=dict(parts(s.C['H'],t0,t1)); H.update(parts(s.K,t0,t1)); return H
+    def cam(s,t):
+        u=t-s.t0; p=at(-233.5,-11.5,0)+np.array([0,0,kf(u,[(0,8.6),(5.5,11.2)])]); b=kf(u,[(0,-1),(5.5,3)])*D; e=kf(u,[(0,-9.5),(3,-7.5),(5.5,-3.5)])*D; return p,p+30*np.array([math.sin(b)*math.cos(e),math.cos(b)*math.cos(e),math.sin(e)]),kf(u,[(0,22),(5.5,23)]),0,.4,26.
+    def fade(s,f): return 1-ss(s.n-38,s.n-4,f)
+    def extra(s,t0,t1,J,L,I): super().extra(t0,t1,J,L,I); J['cloud']=J['fr']; fireglow(J,L,I,s.cloud.lamps[J['fr']],1.2)
+    def fire(s,R): return lambda img,z,J,o,C:s.cloud.draw(J['cloud'],img,z,J,C)
