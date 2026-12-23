@@ -11,6 +11,7 @@ def ff():
     if which('ffmpeg'): return which('ffmpeg')
     import imageio_ffmpeg; return imageio_ffmpeg.get_ffmpeg_exe()
 def shot(name,f0,f1):
+    if name in('S16','S17'): os.environ.setdefault('FIREQ','1')      # far away: the coarser flames are enough, and they stay stable for the long runs
     S=getattr(chase,name)(); f0=int(f0); f1=min(int(f1),S.n) if f1 else S.n; fr=list(range(f0,f1,step)); T=R+'/work/%s_%d_%d_%d'%(name,f0,f1,W); os.makedirs(T,exist_ok=True); os.makedirs(out,exist_ok=True); fin='%s/%s_%04d_%04d%s'%(out,name,f0,f1,'.mp4' if pre else '.mkv')
     if os.path.exists(fin) and 'force' not in k: print('already there:',fin,flush=True); return fin
     o=Out(R+'/data/scene.idx'); t=time.time(); D=[S.build(o,f) for f in fr]; o.save(T+'/f.frames'); print('%s: %d frames planned in %.1f s'%(name,len(fr),time.time()-t),flush=True)
